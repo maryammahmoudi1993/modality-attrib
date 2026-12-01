@@ -33,3 +33,7 @@ pytest
 
 Every config carries an integer `seed`. Each random component gets its own
 generator, and every result file stores the config that produced it.
+
+## Notes
+
+- [Stage 0: scGeneScope feasibility and paper checks](docs/stage0_feasibility.md)
