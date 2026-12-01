@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/
+
+# Downloaded datasets never enter version control
+/data_cache/
+*.h5
+*.h5ad
+
+# Raw run outputs; reviewed summaries and figures live in results/reports/
+/results/runs/
