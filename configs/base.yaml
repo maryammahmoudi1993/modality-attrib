@@ -1,0 +1,2 @@
+# Shared defaults. Stage-specific settings are added with each stage.
+seed: 20261201
