@@ -59,3 +59,56 @@ metadata columns they carry, and which data scVI n200 was fitted on.
    A' = replicate 2, B = replicate 3, C = Round 2. B differs from A' only
    within one experiment, and nothing guarantees that the shift in C is a scaled
    version of the shift in B.
+
+## Paper checks
+
+Provenance: the DECAT and PID points come from an automated read of the arXiv
+HTML pages and were not re-checked by hand. Verify them against the paper before
+quoting any number.
+
+### DECAT ([arXiv 2605.31504](https://arxiv.org/abs/2605.31504))
+
+- Confirmed: post-hoc and model-agnostic; shared / spurious / no-signal /
+  modality-specific (plus "indeterminate"); frozen embeddings; linear probes;
+  permutation tests; Wasserstein quantile statistic.
+- Confirmed blind spots: about 4-5% detection when the cohort shift is not
+  aligned with the batch-outcome direction (rho_b = 0, a random direction);
+  5-20% strict accuracy for proxy confounding (60-75% under the paper's
+  conservative scoring for factorized models).
+- "Validated only on TCGA and a linear simulator" needs qualification: the paper
+  also lists a nonlinear sensitivity analysis and H&E-only experiments.
+- **A transfer statistic (`P_transfer`) is necessary for the shared, spurious
+  and modality-specific labels.** It compares probes trained on A' and on B,
+  both evaluated on C. Probes, permutations and Wasserstein stability alone do
+  not reproduce the decision rules.
+- The spurious label requires both transfer above its null and an unstable
+  Wasserstein statistic.
+- Not resolved from the text read: exact formulas for the alignment statistics,
+  some permutation counts, bootstrap interval level, probe settings.
+- Official code exists ([dst53/DECAT](https://github.com/dst53/DECAT),
+  Apache-2.0). It has not been read. `decat_lite` is an independent
+  re-implementation from the paper text and must be labelled as such.
+
+### PID ([arXiv 2302.12247](https://arxiv.org/abs/2302.12247))
+
+- Redundancy, uniqueness and synergy: confirmed.
+- The paper does not call absolute values "unreliable"; it says estimates can
+  differ considerably and are most useful for relative comparison.
+- It states that different representations can give very different values.
+- No batch or cohort-shift treatment was found in the parts read; the
+  limitations appendix was not read.
+- [Official code](https://github.com/pliang279/PID) exists. No `PID-BATCH` was
+  seen in its README or top-level folders. Its "Batch" estimator means
+  minibatch amortization. No wider search was made, so PID-BATCH stays out of
+  scope unless an official implementation is found.
+
+### MorphoHELM ([arXiv 2605.15383](https://arxiv.org/abs/2605.15383))
+
+Checked against text extracted from the PDF: each retrieval task is scored at
+four stringency levels (no restriction, not same batch, not same source, not
+same plate layout).
+
+## Decision
+
+Stages 1-4 use the simulator. Stage 5 is attempted only after the feature files
+have been opened and the metadata confirms a usable cohort layout.
