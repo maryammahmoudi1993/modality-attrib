@@ -1,15 +1,9 @@
+import json
+
 import numpy as np
 import pytest
 
-from common.repro import config_hash, load_config, spawn_rngs
-
-
-@pytest.mark.parametrize("text", ["- 1\n", "name: x\n", "seed: abc\n", "seed: true\n"])
-def test_load_config_rejects_invalid_input(tmp_path, text):
-    path = tmp_path / "bad.yaml"
-    path.write_text(text, encoding="utf-8")
-    with pytest.raises(ValueError):
-        load_config(path)
+from common.repro import config_hash, load_config, save_result, spawn_rngs
 
 
 def test_config_hash_ignores_key_order():
@@ -37,3 +31,21 @@ def test_appending_a_stream_keeps_earlier_streams():
 def test_duplicate_stream_names_are_rejected():
     with pytest.raises(ValueError):
         spawn_rngs(7, ["x", "x"])
+
+
+@pytest.mark.parametrize("text", ["- 1\n", "name: x\n", "seed: abc\n", "seed: true\n"])
+def test_load_config_rejects_invalid_input(tmp_path, text):
+    path = tmp_path / "bad.yaml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_config(path)
+
+
+def test_result_records_its_config_and_is_not_overwritten(tmp_path):
+    config = {"seed": 3, "alpha": 0.0}
+    path = save_result(tmp_path, config, {"detected": False})
+    record = json.loads(path.read_text(encoding="utf-8"))
+    assert record["config"] == config
+    assert record["config_hash"] == config_hash(config)
+    with pytest.raises(FileExistsError):
+        save_result(tmp_path, config, {"detected": True})
