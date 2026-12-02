@@ -1,0 +1,15 @@
+# Stage 1 simulator defaults. Design decisions (not yet confirmed by the owner):
+#  - batch is a continuous 1-d latent
+#  - rho sets the batch-label association in A' and B
+#  - in C the batch mean moves by `shift` AND the association drops to rho_c
+seed: 20261201
+n_per_cohort: 2000
+d1: 20
+d2: 20
+beta1: 1.0
+beta2: 0.5
+alpha: 0.0
+rho: 0.8
+rho_c: 0.0
+shift: 2.0
+noise: 1.0
