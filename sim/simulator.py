@@ -26,11 +26,12 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 
 from common.repro import spawn_rngs
+from confound.inject import KINDS, batch_direction, proxy_signal
 
 COHORTS = ("A_prime", "B", "C")
 
 # Stream names are positional (see spawn_rngs): append new names at the end.
-_STREAMS = ["directions", "A_prime", "B", "C"]
+_STREAMS = ["directions", "A_prime", "B", "C", "confound"]
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,8 @@ class SimConfig:
     rho_c: float = 0.0  # batch-label association in C
     shift: float = 2.0  # batch mean shift in C
     noise: float = 1.0
+    confounder: str = "random"  # see confound.inject.KINDS
+    proxy_corr: float = 0.5  # only used when confounder == "proxy"
 
     def __post_init__(self):
         if type(self.seed) is not int:
@@ -59,6 +62,10 @@ class SimConfig:
                 raise ValueError(f"{name} must lie in [-1, 1]")
         if self.noise <= 0:
             raise ValueError("noise must be positive")
+        if self.confounder not in KINDS:
+            raise ValueError(f"confounder must be one of {KINDS}")
+        if not 0.0 <= self.proxy_corr <= 1.0:
+            raise ValueError("proxy_corr must lie in [0, 1]")
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -99,9 +106,12 @@ def _draw_cohort(
         cfg.beta1 * np.outer(s, directions["u1"])
         + cfg.noise * rng.normal(size=(n, cfg.d1))
     )
+    batch_seen = b
+    if cfg.confounder == "proxy":
+        batch_seen = proxy_signal(b, cfg.proxy_corr, rng)
     X2 = (
         cfg.beta2 * np.outer(s, directions["u2"])
-        + cfg.alpha * np.outer(b, directions["v2"])
+        + cfg.alpha * np.outer(batch_seen, directions["v2"])
         + cfg.noise * rng.normal(size=(n, cfg.d2))
     )
     return Cohort(X1=X1, X2=X2, y=y, b=b)
@@ -116,6 +126,10 @@ def simulate(cfg: SimConfig) -> SimData:
         "u2": _unit(dir_rng, cfg.d2),
         "v2": _unit(dir_rng, cfg.d2),
     }
+    # Stage-1 draws above are unchanged; the confounder only overrides v2.
+    directions["v2"] = batch_direction(
+        cfg.confounder, directions["u2"], directions["v2"], rngs["confound"]
+    )
     cohorts = {
         "A_prime": _draw_cohort(rngs["A_prime"], cfg, directions, cfg.rho, 0.0),
         "B": _draw_cohort(rngs["B"], cfg, directions, cfg.rho, 0.0),
