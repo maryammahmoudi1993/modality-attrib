@@ -1,0 +1,25 @@
+# Stage 4 evaluation grid. Everything here is saved with the results.
+seed: 20261201
+
+sim:               # passed to SimConfig; seed/alpha/confounder are set per run
+  n_per_cohort: 1000
+  d1: 20
+  d2: 20
+  beta1: 1.0
+  beta2: 0.5
+  rho: 0.8
+  rho_c: 0.0
+  shift: 2.0
+  noise: 1.0
+  proxy_corr: 0.5
+
+confounders: [direct, orthogonal, proxy]
+alphas: [0.0, 0.25, 0.5, 1.0, 1.5, 2.0]
+n_seeds: 20          # evaluation seeds per (confounder, alpha)
+n_calibration_seeds: 20   # separate seeds at alpha=0 to set detection thresholds
+baselines: [zero, mean, permutation]
+n_perm_shapley: 20   # shuffles for the permutation baseline
+n_perm_decat: 200    # permutations inside decat_lite tests
+decat_alpha: 0.05
+decat_margin: 2.0
+threshold_level: 0.95
