@@ -94,3 +94,24 @@ def test_calibration_and_evaluation_seeds_do_not_overlap():
     eval_seeds = {r["seed"] for r in out["rows"]}
     cal_seeds = {TINY["seed"] + 1000 + i for i in range(TINY["n_calibration_seeds"])}
     assert not (eval_seeds & cal_seeds)
+
+
+def test_results_do_not_depend_on_the_number_of_workers():
+    serial = evaluate(TINY, n_jobs=1)
+    parallel = evaluate(TINY, n_jobs=2)
+    assert serial == parallel
+
+
+def test_plots_write_a_figure_and_a_table(tmp_path):
+    import json
+
+    from evaluation.plots import make_figure, make_table
+    from common.repro import config_hash
+
+    result = {"config_hash": config_hash(TINY), "config": TINY, "metrics": evaluate(TINY)}
+    png = tmp_path / "fig.png"
+    make_figure(result, png, baseline="mean")
+    assert png.stat().st_size > 1000
+    table = make_table(result, baseline="mean")
+    assert "### direct" in table and "decat_lite" in table
+    json.dumps(result["metrics"], allow_nan=False)  # saved results must be valid JSON

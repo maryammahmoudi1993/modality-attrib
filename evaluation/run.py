@@ -28,6 +28,7 @@ false_shared_claim   only for alpha > 0. For decat_lite: share labelled
 
 import argparse
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -106,7 +107,20 @@ def _log(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
 
-def evaluate(cfg: dict, verbose: bool = False) -> dict:
+def _run_task(args: tuple) -> dict:
+    return run_one(*args)
+
+
+def _run_many(tasks: list[tuple], n_jobs: int) -> list[dict]:
+    """Run tasks in order. Results do not depend on ``n_jobs``: every run is
+    seeded on its own and results are returned in task order."""
+    if n_jobs <= 1:
+        return [_run_task(t) for t in tasks]
+    with ProcessPoolExecutor(max_workers=n_jobs) as pool:
+        return list(pool.map(_run_task, tasks, chunksize=4))
+
+
+def evaluate(cfg: dict, verbose: bool = False, n_jobs: int = 1) -> dict:
     base_seed = cfg["seed"]
     methods = ["decat_lite"] + [
         f"{kind}_{b}" for kind in ("ablation", "shapley") for b in cfg["baselines"]
@@ -115,10 +129,13 @@ def evaluate(cfg: dict, verbose: bool = False) -> dict:
     # 1) null runs at alpha = 0 on their own seeds -> thresholds
     thresholds: dict[str, dict[str, float]] = {m: {} for m in methods if m != "decat_lite"}
     for conf in cfg["confounders"]:
-        null_rows = [
-            run_one(cfg, conf, 0.0, base_seed + 1000 + i)
-            for i in range(cfg["n_calibration_seeds"])
-        ]
+        null_rows = _run_many(
+            [
+                (cfg, conf, 0.0, base_seed + 1000 + i)
+                for i in range(cfg["n_calibration_seeds"])
+            ],
+            n_jobs,
+        )
         for m in thresholds:
             thresholds[m][conf] = null_threshold(
                 [r["stats"][m] for r in null_rows], cfg["threshold_level"]
@@ -130,9 +147,10 @@ def evaluate(cfg: dict, verbose: bool = False) -> dict:
     rows, summary = [], []
     for conf in cfg["confounders"]:
         for alpha in cfg["alphas"]:
-            these = [
-                run_one(cfg, conf, alpha, base_seed + i) for i in range(cfg["n_seeds"])
-            ]
+            these = _run_many(
+                [(cfg, conf, alpha, base_seed + i) for i in range(cfg["n_seeds"])],
+                n_jobs,
+            )
             rows.extend(these)
             for m in methods:
                 if m == "decat_lite":
@@ -169,9 +187,10 @@ def main(argv=None) -> Path:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", default="configs/eval.yaml")
     parser.add_argument("--out", default="results")
+    parser.add_argument("--jobs", type=int, default=1, help="worker processes")
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
-    metrics = evaluate(cfg, verbose=True)
+    metrics = evaluate(cfg, verbose=True, n_jobs=args.jobs)
     path = save_result(args.out, cfg, metrics)
     _log(f"saved {path}")
     return path

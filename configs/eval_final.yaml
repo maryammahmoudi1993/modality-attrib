@@ -1,0 +1,26 @@
+# Final evaluation grid (stage 5 report). Same structure as eval.yaml with
+# more seeds and a finer alpha grid in the region where methods differ.
+seed: 20261201
+
+sim:
+  n_per_cohort: 1000
+  d1: 20
+  d2: 20
+  beta1: 1.0
+  beta2: 0.5
+  rho: 0.8
+  rho_c: 0.0
+  shift: 2.0
+  noise: 1.0
+  proxy_corr: 0.5
+
+confounders: [direct, orthogonal, proxy]
+alphas: [0.0, 0.1, 0.2, 0.3, 0.4, 0.6, 1.0, 2.0]
+n_seeds: 100
+n_calibration_seeds: 100
+baselines: [zero, mean, permutation]
+n_perm_shapley: 20
+n_perm_decat: 200
+decat_alpha: 0.05
+decat_margin: 2.0
+threshold_level: 0.95
