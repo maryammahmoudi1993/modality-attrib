@@ -132,8 +132,13 @@ model and a late-fusion model next to the early-fusion MLP, and a `rho = 0` sett
   (1.00 from `alpha = 0.25`) but do much worse for orthogonal and proxy ones.
   This reproduces the blind-spot pattern qualitatively; it is far less extreme
   than the paper's 4-5%, and my own `decat_lite` is less blind than `decat_aligned`.
-- Direct confounder at `alpha = 4`: detection falls (0.48 and 0.41), I did not
-  investigate why.
+- Direct confounder at `alpha = 4`: detection falls (0.48 and 0.41). Cause, checked
+  with `decat_aligned` on modality 2 alone (60 seeds): the batch term has variance
+  16 along the signal direction against a label signal of 0.5, so probes fitted on A'
+  and B are noisy and agree little on C (Spearman 0.38 against a null bound of 0.41
+  at 1000 samples per cohort). It is a power loss from sample size, not a flaw in the
+  rule: S2 rate is 0.33 at n=1000, 0.88 at 2000 and 1.00 at 4000 and 8000. The
+  labels move to `indeterminate` and `no_signal`, not to `shared`.
 
 **decat_lite against decat_aligned, `rho = 0.8`** (60 seeds;
 `results/reports/summary_2721b18fc77d.md`). Both detect direct confounding from
