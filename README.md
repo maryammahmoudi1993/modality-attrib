@@ -109,29 +109,67 @@ What the data supports, within this simulator:
   the shift of its own probes' scores directly, while ablation and Shapley only see
   the shift as a change in credit.
 
+## Further runs (branch stage5/official-comparison)
+
+New components: `decat_aligned` (my implementation of the official DECAT definitions,
+written after reading the official code; not official, not independent), a CCA
+model and a late-fusion model next to the early-fusion MLP, and a `rho = 0` setting.
+
+**Blind-spot test, `rho = 0`** (batch carries no label information; 100 seeds;
+`results/reports/summary_cf1618e71979.md`). Detection rate, permutation baseline:
+
+| confounder | alpha | decat_lite | decat_aligned | Shapley | Ablation |
+|---|---|---|---|---|---|
+| direct | 0.25 | 1.00 | 1.00 | 0.07 | 0.05 |
+| orthogonal | 0.25 | 0.15 | 0.08 | 0.08 | 0.07 |
+| orthogonal | 1 | 0.55 | 0.32 | 0.12 | 0.09 |
+| orthogonal | 4 | 0.73 | 0.56 | 0.16 | 0.10 |
+| proxy | 1 | 0.54 | 0.33 | 0.05 | 0.02 |
+
+- With `rho = 0` the attribution methods essentially do not detect the confounder
+  (at most 0.16): batch carries no label credit, so the B-versus-C credit drop is
+  not informative. The cohort-shift methods still detect a direct confounder
+  (1.00 from `alpha = 0.25`) but do much worse for orthogonal and proxy ones.
+  This reproduces the blind-spot pattern qualitatively; it is far less extreme
+  than the paper's 4-5%, and my own `decat_lite` is less blind than `decat_aligned`.
+- Direct confounder at `alpha = 4`: detection falls (0.48 and 0.41), I did not
+  investigate why.
+
+**decat_lite against decat_aligned, `rho = 0.8`** (60 seeds;
+`results/reports/summary_2721b18fc77d.md`). Both detect direct confounding from
+`alpha = 0.1` to `0.2`. For orthogonal and proxy confounders decat_aligned is a
+little less sensitive (orthogonal at `alpha = 0.2`: 0.72 against 0.55; proxy at
+`alpha = 0.3`: 0.33 against 0.20), with intervals that overlap in several cells.
+Attribution methods are slower than both (proxy at `alpha = 1`: Shapley 0.77,
+ablation 0.57). False alarm 0.02 to 0.08.
+
+**Other models** (50 seeds, `results/reports/summary_483678604bc4.md` late fusion,
+`summary_494056b50115.md` CCA): the overall pattern is the same. Shapley above
+ablation holds clearly only for the MLP; differences elsewhere are mostly inside
+the noise (interval half-width about 0.12).
+
 ## Limitations
 
 - One linear simulator, one set of parameters (`rho`, `shift`, dimensions, noise).
   Nothing here says how the methods behave on real data.
 - I designed the simulator, the confounder kinds, `decat_lite` and the detection
   rules. The results say nothing about the official DECAT method.
-- The paper reports a blind spot for confounder shifts orthogonal to the outcome
-  direction (about 4-5% detection). That was **not** reproduced for large `alpha`
-  here: because `rho = 0.8` makes batch predictive of the label in A' and B, the
-  probe learns the batch direction. A weak version of the gap appears at small
-  `alpha` (orthogonal 0.12 against direct 1.00 at `alpha = 0.1`). Testing the
-  blind spot properly needs a setting where batch is not predictive of the label.
-- The meaning of the `modality_specific` label is my interpretation.
+- The paper's blind spot for shifts orthogonal to the outcome direction is not
+  visible at `rho = 0.8` (batch is then predictive of the label and the probe picks
+  up the batch direction). It is visible at `rho = 0`; see "Further runs" below.
+- `decat_lite`'s `modality_specific` label is not the official S4; see
+  [docs/decat_comparison.md](docs/decat_comparison.md).
 - Ablation and Shapley thresholds come from simulations at `alpha = 0` with known
   confounder kind and known simulator; a real analysis would not have those.
 - Multiple testing across the two modalities is not corrected.
 
 ## Not done
 
+- Reading the DECAT paper itself (arXiv not reachable); the official code was read
+  instead (`docs/decat_comparison.md`).
 - **Stage 5 (real paired data, scGeneScope)**: not attempted. The dataset host was
   not reachable from the environment, so no feature file was opened. See
   [docs/stage5_design_note.md](docs/stage5_design_note.md).
-- **CCA baseline** (listed in the original plan): not implemented.
 - **PID-BATCH**: no official implementation was found (Stage 0), so not included.
 - `data/` contains no loaders.
 
