@@ -27,6 +27,7 @@ false_shared_claim   only for alpha > 0. For decat_lite: share labelled
 """
 
 import argparse
+import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -38,7 +39,7 @@ from attrib.decat_aligned import cross_modal_agreement, decat_aligned
 from attrib.decat_lite import decat_lite
 from attrib.shapley import shapley_two
 from attrib.value import ValueFn
-from common.repro import load_config, save_result, spawn_rngs
+from common.repro import config_hash, load_config, save_result, spawn_rngs
 from evaluation.metrics import null_threshold, rate
 from models.cca import CCAShared
 from models.factory import make_model
@@ -130,17 +131,58 @@ def _run_task(args: tuple) -> dict:
     return run_one(*args)
 
 
-def _run_many(tasks: list[tuple], n_jobs: int) -> list[dict]:
+def _run_many(
+    tasks: list[tuple], n_jobs: int, cache: Path | None = None, tag: str = ""
+) -> list[dict]:
     """Run tasks in order. Results do not depend on ``n_jobs``: every run is
-    seeded on its own and results are returned in task order."""
-    if n_jobs <= 1:
-        return [_run_task(t) for t in tasks]
-    with ProcessPoolExecutor(max_workers=n_jobs) as pool:
-        return list(pool.map(_run_task, tasks, chunksize=4))
+    seeded on its own and results are returned in task order.
+
+    With ``cache`` (a jsonl file) each finished run is appended at once, and runs
+    already in the file are not repeated, so an interrupted evaluation resumes.
+    The file is only valid for one config (its name carries the config hash).
+    """
+
+    def key(task):
+        _, conf, alpha, seed = task
+        return f"{tag}|{conf}|{alpha!r}|{seed}"
+
+    done: dict[str, dict] = {}
+    if cache is not None and cache.exists():
+        for line in cache.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rec = json.loads(line)
+                done[rec["key"]] = rec["row"]
+    todo = [t for t in tasks if key(t) not in done]
+
+    def results():
+        if n_jobs <= 1:
+            for t in todo:
+                yield _run_task(t)
+            return
+        with ProcessPoolExecutor(max_workers=n_jobs) as pool:
+            yield from pool.map(_run_task, todo, chunksize=4)
+
+    handle = None
+    if cache is not None:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        handle = open(cache, "a", encoding="utf-8")
+    try:
+        for t, row in zip(todo, results()):
+            done[key(t)] = row
+            if handle is not None:
+                handle.write(json.dumps({"key": key(t), "row": row}) + "\n")
+                handle.flush()
+    finally:
+        if handle is not None:
+            handle.close()
+    return [done[key(t)] for t in tasks]
 
 
-def evaluate(cfg: dict, verbose: bool = False, n_jobs: int = 1) -> dict:
+def evaluate(
+    cfg: dict, verbose: bool = False, n_jobs: int = 1, cache_dir: str | Path | None = None
+) -> dict:
     base_seed = cfg["seed"]
+    cache = None if cache_dir is None else Path(cache_dir) / f"cache_{config_hash(cfg)}.jsonl"
     variants = cfg.get("decat_variants", ["lite"])
     decat_methods = [f"decat_{v}" for v in variants]
     methods = decat_methods + [
@@ -156,6 +198,8 @@ def evaluate(cfg: dict, verbose: bool = False, n_jobs: int = 1) -> dict:
                 for i in range(cfg["n_calibration_seeds"])
             ],
             n_jobs,
+            cache,
+            "cal",
         )
         for m in thresholds:
             thresholds[m][conf] = null_threshold(
@@ -171,6 +215,8 @@ def evaluate(cfg: dict, verbose: bool = False, n_jobs: int = 1) -> dict:
             these = _run_many(
                 [(cfg, conf, alpha, base_seed + i) for i in range(cfg["n_seeds"])],
                 n_jobs,
+                cache,
+                "eval",
             )
             rows.extend(these)
             for m in methods:
@@ -218,7 +264,7 @@ def main(argv=None) -> Path:
     parser.add_argument("--jobs", type=int, default=1, help="worker processes")
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
-    metrics = evaluate(cfg, verbose=True, n_jobs=args.jobs)
+    metrics = evaluate(cfg, verbose=True, n_jobs=args.jobs, cache_dir=args.out)
     path = save_result(args.out, cfg, metrics)
     _log(f"saved {path}")
     return path
