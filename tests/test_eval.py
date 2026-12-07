@@ -142,3 +142,35 @@ def test_evaluate_without_any_decat_variant():
                n_calibration_seeds=3, baselines=["mean"])
     out = evaluate(cfg)
     assert all(not e["method"].startswith("decat") for e in out["summary"])
+
+
+def test_cache_lets_an_interrupted_evaluation_resume(tmp_path, monkeypatch):
+    import evaluation.run as run_module
+
+    cfg = dict(TINY, alphas=[0.0, 1.0], n_seeds=3, n_calibration_seeds=3)
+    plain = evaluate(cfg)
+
+    calls = []
+    real = run_module.run_one
+
+    def counting(*args):
+        calls.append(args[1:])
+        return real(*args)
+
+    monkeypatch.setattr(run_module, "run_one", counting)
+    first = evaluate(cfg, cache_dir=tmp_path)
+    n_first = len(calls)
+    assert first == plain and n_first > 0
+
+    calls.clear()
+    second = evaluate(cfg, cache_dir=tmp_path)
+    assert calls == []  # nothing recomputed
+    assert second == plain
+
+    # a partly written cache resumes: drop the last cached line and rerun
+    cache_file = next(tmp_path.glob("cache_*.jsonl"))
+    lines = cache_file.read_text().splitlines()
+    cache_file.write_text("\n".join(lines[:-1]) + "\n")
+    third = evaluate(cfg, cache_dir=tmp_path)
+    assert len(calls) == 1
+    assert third == plain
