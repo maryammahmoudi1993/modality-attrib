@@ -18,6 +18,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 # Colour-blind-safe (Okabe-Ito) and distinguishable by marker as well.
 STYLE = {
     "decat_lite": ("decat_lite (own re-implementation)", "#D55E00", "o"),
+    "decat_aligned": ("decat_aligned (follows official definitions)", "#CC79A7", "D"),
     "shapley": ("Shapley, B vs C credit drop", "#0072B2", "s"),
     "ablation": ("Ablation, B vs C credit drop", "#009E73", "^"),
 }
@@ -47,8 +48,10 @@ def make_figure(result: dict, out_path: Path, baseline: str = "permutation") -> 
         axes = [axes]
     for ax, conf in zip(axes, confounders):
         for key, (label, colour, marker) in STYLE.items():
-            method = "decat_lite" if key == "decat_lite" else f"{key}_{baseline}"
+            method = key if key.startswith("decat") else f"{key}_{baseline}"
             x, y, lo, hi = _series(summary, conf, method)
+            if not x:
+                continue
             ax.fill_between(x, lo, hi, color=colour, alpha=0.15, linewidth=0)
             ax.plot(x, y, color=colour, marker=marker, markersize=4, linewidth=1.6, label=label)
         ax.axhline(0.05, color="0.5", linestyle=":", linewidth=1)
@@ -58,10 +61,12 @@ def make_figure(result: dict, out_path: Path, baseline: str = "permutation") -> 
         ax.grid(alpha=0.25)
     axes[0].set_ylabel("detection rate (alpha = 0: false alarm rate)")
     axes[0].legend(loc="lower right", fontsize=7.5, frameon=False)
+    sim = result["config"]["sim"]
+    model = result["config"].get("model", "fusion_mlp")
     fig.suptitle(
         f"Flagging the planted batch confounder in modality 2 "
-        f"({n} seeds per point, 95% Wilson bands, dotted line = 0.05; "
-        f"{baseline} baseline)",
+        f"(model {model}, rho = {sim['rho']}, {n} seeds per point, 95% Wilson bands, "
+        f"dotted line = 0.05; {baseline} baseline)",
         fontsize=9,
     )
     fig.tight_layout()
@@ -72,7 +77,12 @@ def make_figure(result: dict, out_path: Path, baseline: str = "permutation") -> 
 def make_table(result: dict, baseline: str = "permutation") -> str:
     summary = result["metrics"]["summary"]
     cfg = result["config"]
-    methods = ["decat_lite", f"shapley_{baseline}", f"ablation_{baseline}"]
+    present = {e["method"] for e in summary}
+    methods = [
+        m
+        for m in ("decat_lite", "decat_aligned", f"shapley_{baseline}", f"ablation_{baseline}")
+        if m in present
+    ]
     lines = [
         f"Detection rate (95% Wilson interval), {cfg['n_seeds']} seeds per cell, "
         f"baseline = {baseline}. alpha = 0 is the false alarm rate.",

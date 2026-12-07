@@ -1,0 +1,29 @@
+# Batch is NOT predictive of the label in A' and B (rho = 0): tests the
+# orthogonal-shift blind spot reported for DECAT. Larger alphas because there
+# is no confounded benefit to detect, only a shift.
+seed: 20261201
+
+sim:
+  n_per_cohort: 1000
+  d1: 20
+  d2: 20
+  beta1: 1.0
+  beta2: 0.5
+  rho: 0.0
+  rho_c: 0.0
+  shift: 2.0
+  noise: 1.0
+  proxy_corr: 0.5
+
+model: fusion_mlp
+decat_variants: [lite, aligned]
+confounders: [direct, orthogonal, proxy]
+alphas: [0.0, 0.25, 0.5, 1.0, 2.0, 4.0]
+n_seeds: 100
+n_calibration_seeds: 100
+baselines: [permutation]
+n_perm_shapley: 20
+n_perm_decat: 200
+decat_alpha: 0.05
+decat_margin: 2.0
+threshold_level: 0.95
