@@ -148,7 +148,7 @@ def evaluate(cfg: dict, verbose: bool = False, n_jobs: int = 1) -> dict:
     ]
 
     # 1) null runs at alpha = 0 on their own seeds -> thresholds
-    thresholds: dict[str, dict[str, float]] = {m: {} for m in methods if m != "decat_lite"}
+    thresholds: dict[str, dict[str, float]] = {m: {} for m in methods if m not in decat_methods}
     for conf in cfg["confounders"]:
         null_rows = _run_many(
             [

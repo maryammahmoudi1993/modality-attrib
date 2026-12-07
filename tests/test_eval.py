@@ -115,3 +115,30 @@ def test_plots_write_a_figure_and_a_table(tmp_path):
     table = make_table(result, baseline="mean")
     assert "### direct" in table and "decat_lite" in table
     json.dumps(result["metrics"], allow_nan=False)  # saved results must be valid JSON
+
+
+def test_evaluate_with_both_decat_variants_and_other_models():
+    cfg = dict(
+        TINY,
+        decat_variants=["lite", "aligned"],
+        model="cca",
+        alphas=[0.0, 1.5],
+        n_seeds=3,
+        n_calibration_seeds=3,
+        baselines=["mean"],
+    )
+    out = evaluate(cfg)
+    methods = {e["method"] for e in out["summary"]}
+    assert {"decat_lite", "decat_aligned", "decat_aligned_modality1_control"} <= methods
+    assert "decat_aligned" not in out["thresholds"]
+    row = out["rows"][0]
+    assert row["decat_aligned_label_2"] in (
+        "S1_shared", "S2_spurious", "S3_no_signal", "S4_modality_specific", "indeterminate"
+    )
+
+
+def test_evaluate_without_any_decat_variant():
+    cfg = dict(TINY, decat_variants=[], alphas=[0.0, 1.0], n_seeds=3,
+               n_calibration_seeds=3, baselines=["mean"])
+    out = evaluate(cfg)
+    assert all(not e["method"].startswith("decat") for e in out["summary"])
