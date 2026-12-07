@@ -34,12 +34,14 @@ from pathlib import Path
 import numpy as np
 
 from attrib.ablation import ablation
+from attrib.decat_aligned import cross_modal_agreement, decat_aligned
 from attrib.decat_lite import decat_lite
 from attrib.shapley import shapley_two
 from attrib.value import ValueFn
 from common.repro import load_config, save_result, spawn_rngs
 from evaluation.metrics import null_threshold, rate
-from models.fusion import FusionMLP
+from models.cca import CCAShared
+from models.factory import make_model
 from sim.simulator import SimConfig, simulate
 
 # Streams here must differ from the simulator's: spawn_rngs derives children
@@ -53,7 +55,7 @@ def run_one(cfg: dict, confounder: str, alpha: float, seed: int) -> dict:
     sim = simulate(SimConfig(seed=seed, alpha=alpha, confounder=confounder, **cfg["sim"]))
     A, B, C = (sim.cohorts[k] for k in ("A_prime", "B", "C"))
     rngs = spawn_rngs(seed + _EVAL_SEED_OFFSET, _STREAMS)
-    model = FusionMLP(seed=seed).fit(A.X1, A.X2, A.y)
+    model = make_model(cfg.get("model", "fusion_mlp"), seed).fit(A.X1, A.X2, A.y)
     ref_means = (A.X1.mean(axis=0), A.X2.mean(axis=0))
 
     stats: dict[str, float] = {}
@@ -78,29 +80,46 @@ def run_one(cfg: dict, confounder: str, alpha: float, seed: int) -> dict:
         stats[f"shapley_{base}"] = phi2["B"] - phi2["C"]
         stats[f"ablation_{base}"] = drop2["B"] - drop2["C"]
 
-    decat = {}
-    for m, attr in ((1, "X1"), (2, "X2")):
-        res = decat_lite(
-            {k: (getattr(c, attr), c.y) for k, c in sim.cohorts.items()},
-            rngs["decat"],
-            n_perm=cfg["n_perm_decat"],
-            alpha=cfg["decat_alpha"],
-            margin=cfg["decat_margin"],
-        )
-        decat[m] = res
-
-    return {
+    variants = cfg.get("decat_variants", ["lite"])
+    row = {
         "confounder": confounder,
         "alpha": float(alpha),
         "seed": int(seed),
         "stats": {k: float(v) for k, v in stats.items()},
         "auc_full_B": float(auc_full["B"]),
         "auc_full_C": float(auc_full["C"]),
-        "decat_label_1": decat[1].label,
-        "decat_label_2": decat[2].label,
-        "decat_p_stab_2": float(decat[2].p_stab),
-        "decat_p_transfer_2": float(decat[2].p_transfer),
     }
+    per_modality = {
+        m: {k: (getattr(c, attr), c.y) for k, c in sim.cohorts.items()}
+        for m, attr in ((1, "X1"), (2, "X2"))
+    }
+    if "lite" in variants:
+        for m in (1, 2):
+            res = decat_lite(
+                per_modality[m],
+                rngs["decat"],
+                n_perm=cfg["n_perm_decat"],
+                alpha=cfg["decat_alpha"],
+                margin=cfg["decat_margin"],
+            )
+            row[f"decat_label_{m}"] = res.label
+            if m == 2:
+                row["decat_p_stab_2"] = float(res.p_stab)
+                row["decat_p_transfer_2"] = float(res.p_transfer)
+    if "aligned" in variants:
+        cca = CCAShared(cfg.get("cca_components", 5)).fit(A.X1, A.X2)
+        U, V = cca.embed(B.X1, B.X2)
+        anorm = cross_modal_agreement(U, V, cfg["n_perm_decat"], rngs["decat"])
+        for m in (1, 2):
+            res = decat_aligned(
+                per_modality[m],
+                rngs["decat"],
+                anorm=anorm,
+                n_perm=cfg["n_perm_decat"],
+                alpha=cfg["decat_alpha"],
+            )
+            row[f"decat_aligned_label_{m}"] = res.label
+    return row
 
 
 def _log(msg: str) -> None:
@@ -122,7 +141,9 @@ def _run_many(tasks: list[tuple], n_jobs: int) -> list[dict]:
 
 def evaluate(cfg: dict, verbose: bool = False, n_jobs: int = 1) -> dict:
     base_seed = cfg["seed"]
-    methods = ["decat_lite"] + [
+    variants = cfg.get("decat_variants", ["lite"])
+    decat_methods = [f"decat_{v}" for v in variants]
+    methods = decat_methods + [
         f"{kind}_{b}" for kind in ("ablation", "shapley") for b in cfg["baselines"]
     ]
 
@@ -156,6 +177,9 @@ def evaluate(cfg: dict, verbose: bool = False, n_jobs: int = 1) -> dict:
                 if m == "decat_lite":
                     flagged = [r["decat_label_2"] == "spurious" for r in these]
                     shared = [r["decat_label_2"] == "shared" for r in these]
+                elif m == "decat_aligned":
+                    flagged = [r["decat_aligned_label_2"] == "S2_spurious" for r in these]
+                    shared = [r["decat_aligned_label_2"] == "S1_shared" for r in these]
                 else:
                     flagged = [r["stats"][m] > thresholds[m][conf] for r in these]
                     shared = [not f for f in flagged]
@@ -168,15 +192,19 @@ def evaluate(cfg: dict, verbose: bool = False, n_jobs: int = 1) -> dict:
                 if alpha > 0:
                     entry["false_shared_claim"] = rate(shared)
                 summary.append(entry)
-            # control: decat_lite should never call modality 1 spurious
-            summary.append(
-                {
-                    "confounder": conf,
-                    "alpha": float(alpha),
-                    "method": "decat_lite_modality1_control",
-                    "detection": rate([r["decat_label_1"] == "spurious" for r in these]),
-                }
-            )
+            # control: a decat variant should not call the batch-free modality 1 spurious
+            for v, flag in (("lite", "spurious"), ("aligned", "S2_spurious")):
+                if v in variants:
+                    summary.append(
+                        {
+                            "confounder": conf,
+                            "alpha": float(alpha),
+                            "method": f"decat_{v}_modality1_control",
+                            "detection": rate(
+                                [r[f"decat_{'aligned_' if v == 'aligned' else ''}label_1"] == flag for r in these]
+                            ),
+                        }
+                    )
             if verbose:
                 _log(f"done {conf} alpha={alpha}")
 

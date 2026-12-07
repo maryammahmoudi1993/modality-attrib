@@ -1,0 +1,27 @@
+# Original setting (rho = 0.8) with both decat variants side by side.
+seed: 20261201
+
+sim:
+  n_per_cohort: 1000
+  d1: 20
+  d2: 20
+  beta1: 1.0
+  beta2: 0.5
+  rho: 0.8
+  rho_c: 0.0
+  shift: 2.0
+  noise: 1.0
+  proxy_corr: 0.5
+
+model: fusion_mlp
+decat_variants: [lite, aligned]
+confounders: [direct, orthogonal, proxy]
+alphas: [0.0, 0.1, 0.2, 0.3, 0.4, 0.6, 1.0, 2.0]
+n_seeds: 60
+n_calibration_seeds: 60
+baselines: [permutation]
+n_perm_shapley: 20
+n_perm_decat: 200
+decat_alpha: 0.05
+decat_margin: 2.0
+threshold_level: 0.95
