@@ -139,6 +139,8 @@ model and a late-fusion model next to the early-fusion MLP, and a `rho = 0` sett
   at 1000 samples per cohort). It is a power loss from sample size, not a flaw in the
   rule: S2 rate is 0.33 at n=1000, 0.88 at 2000 and 1.00 at 4000 and 8000. The
   labels move to `indeterminate` and `no_signal`, not to `shared`.
+  `decat_lite` behaves the same way (spurious rate 0.47, 0.97, 1.00, 1.00 at the
+  same four sizes; 60 seeds), so the drop is not specific to `decat_aligned`.
 
 **decat_lite against decat_aligned, `rho = 0.8`** (60 seeds;
 `results/reports/summary_2721b18fc77d.md`). Both detect direct confounding from
