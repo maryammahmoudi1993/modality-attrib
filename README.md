@@ -142,6 +142,16 @@ model and a late-fusion model next to the early-fusion MLP, and a `rho = 0` sett
   `decat_lite` behaves the same way (spurious rate 0.47, 0.97, 1.00, 1.00 at the
   same four sizes; 60 seeds), so the drop is not specific to `decat_aligned`.
 
+**Same blind-spot test with 4000 samples per cohort** (60 seeds;
+`configs/eval_blindspot_rho0_n4000.yaml`, `results/reports/summary_4cdae2baf1e1.md`).
+Direct confounder at `alpha = 4`: decat_lite 1.00 and decat_aligned 1.00 (0.48 and
+0.41 with 1000 samples), so that drop was a sample-size effect. What did not go away:
+orthogonal confounders still plateau well below 1 (decat_lite 0.67, decat_aligned
+0.47 at `alpha = 4`), so the blind spot itself is not a sample-size artefact; Shapley
+and ablation stay at 0.15 to 0.17. The proxy confounder still falls at `alpha = 4`
+(0.48 and 0.37, from 0.73 and 0.63 at `alpha = 1`); I assume the same noise
+mechanism but did not test it.
+
 **decat_lite against decat_aligned, `rho = 0.8`** (60 seeds;
 `results/reports/summary_2721b18fc77d.md`). Both detect direct confounding from
 `alpha = 0.1` to `0.2`. For orthogonal and proxy confounders decat_aligned is a
