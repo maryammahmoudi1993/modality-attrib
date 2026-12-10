@@ -4,7 +4,8 @@ A small benchmark asking: when a multimodal model benefits from a second modalit
 which attribution methods can tell that the benefit comes from a shared technical
 artifact (batch effect) rather than biology, and where do they fail?
 
-Status: simulator-only results. No real data was used (see "Not done").
+Status: simulator-only results. No real data was used (see "Not done"). Everything
+below the main results section ("Further runs") was added after the main run.
 
 ## What is here
 
@@ -12,13 +13,13 @@ Status: simulator-only results. No real data was used (see "Not done").
 |---|---|
 | `sim/` | Linear two-modality simulator: target label, batch latent, three cohorts (A', B, C) |
 | `confound/` | Direct, orthogonal and proxy confounder injection |
-| `models/` | Fusion MLP (concatenated input; not a strict late-fusion network) |
-| `attrib/` | Modality ablation, exact two-modality Shapley, `decat_lite` |
+| `models/` | Fusion MLP (concatenated input, the main model), late fusion, CCA |
+| `attrib/` | Modality ablation, exact two-modality Shapley, `decat_lite`, `decat_aligned` |
 | `evaluation/` | Multi-seed runner, Wilson intervals, null-calibrated thresholds, plots |
 | `common/` | Seeding, config loading, self-describing result files |
-| `configs/` | `sim.yaml`, `eval.yaml` (development grid), `eval_final.yaml` (reported run) |
-| `docs/` | Stage 0 notes, Stage 5 design note |
-| `results/reports/` | Reviewed figure and table for the reported run |
+| `configs/` | `sim.yaml`, `eval.yaml` (development grid), `eval_final.yaml` (main reported run), `eval_*.yaml` (further runs, see below) |
+| `docs/` | Stage 0 notes, Stage 5 design note, comparison with the official DECAT code |
+| `results/reports/` | Figures and tables (`detection_<hash>.png`, `summary_<hash>.md`) for each reported run |
 
 ## Setup and reproduction
 
@@ -34,7 +35,9 @@ python -m evaluation.run --config configs/eval_final.yaml --out results/runs --j
 python -m evaluation.plots results/runs/<hash>.json --out results/reports
 ```
 
-The reported run is about 2,700 simulations (not timed precisely; use `--jobs`).
+The main run is about 2,700 simulations (not timed precisely; use `--jobs`).
+Finished simulations are cached next to the result (`cache_<hash>.jsonl`), so an
+interrupted run resumes when started again.
 Results are seeded and do not depend on `--jobs`; the result file stores the config that produced it and is
 named by its hash. Exact numbers can still differ slightly across machines or
 library versions (the MLP uses BLAS routines).
@@ -67,10 +70,13 @@ Ground truth: modality 2 is confounded if and only if `alpha > 0`.
   runs at `alpha = 0`.
 - **decat_lite**: **my own re-implementation, not the official DECAT.** Written from
   a summary of the paper text (probes, label-permutation tests, a quantile
-  Wasserstein stability test, a transfer test over A', B and C). The official code
-  was not read, the paper itself could not be opened, and several choices are my
-  own and marked in `attrib/decat_lite.py`. It flags when modality 2 is labelled
-  `spurious`.
+  Wasserstein stability test, a transfer test over A', B and C). It was written
+  before the official code was read and is unchanged since; the paper itself could
+  not be opened, and several choices are my own and marked in `attrib/decat_lite.py`.
+  It flags when modality 2 is labelled `spurious`.
+- **decat_aligned**: my second implementation, written after reading the official
+  code (`attrib/decat_aligned.py`, differences in `docs/decat_comparison.md`). Also
+  not official and not independent of it. Same flagging rule (`S2_spurious`).
 
 ## Results (simulator, 100 seeds per cell)
 
@@ -93,8 +99,8 @@ What the data supports, within this simulator:
 - For direct and orthogonal confounders all three methods reach at least 0.96 from
   `alpha = 0.6` up. For the proxy confounder Shapley (0.96) and ablation (0.87) are
   still short at `alpha = 2`; proxy confounding is the hardest for all methods.
-- From `alpha = 0.2` up to where they saturate, the ordering is decat_lite above
-  Shapley above ablation in every confounder kind. At `alpha = 0.1` only the direct
+- From `alpha = 0.2` up to where they saturate, the ordering (MLP model) is decat_lite
+  above Shapley above ablation in every confounder kind. At `alpha = 0.1` only the direct
   confounder is clearly flagged (decat_lite 1.00); orthogonal sits at 0.10 to 0.12 and
   proxy at 0.03 to 0.05.
 - False alarm rates at `alpha = 0` are 0.03 to 0.08, consistent with the nominal
@@ -140,7 +146,8 @@ model and a late-fusion model next to the early-fusion MLP, and a `rho = 0` sett
   rule: S2 rate is 0.33 at n=1000, 0.88 at 2000 and 1.00 at 4000 and 8000. The
   labels move to `indeterminate` and `no_signal`, not to `shared`.
   `decat_lite` behaves the same way (spurious rate 0.47, 0.97, 1.00, 1.00 at the
-  same four sizes; 60 seeds), so the drop is not specific to `decat_aligned`.
+  same four sizes; 60 seeds), so the drop is not specific to `decat_aligned`. The
+  4000-sample run below confirms it.
 
 **Same blind-spot test with 4000 samples per cohort** (60 seeds;
 `configs/eval_blindspot_rho0_n4000.yaml`, `results/reports/summary_4cdae2baf1e1.md`).
