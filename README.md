@@ -149,8 +149,17 @@ Direct confounder at `alpha = 4`: decat_lite 1.00 and decat_aligned 1.00 (0.48 a
 orthogonal confounders still plateau well below 1 (decat_lite 0.67, decat_aligned
 0.47 at `alpha = 4`), so the blind spot itself is not a sample-size artefact; Shapley
 and ablation stay at 0.15 to 0.17. The proxy confounder still falls at `alpha = 4`
-(0.48 and 0.37, from 0.73 and 0.63 at `alpha = 1`); I assume the same noise
-mechanism but did not test it.
+(0.48 and 0.37, from 0.73 and 0.63 at `alpha = 1`). This is **not** the direct-case
+mechanism. Checked with `decat_aligned` on modality 2 alone (`rho = 0`, 60 seeds,
+1000 samples): for proxy the transfer test passes at every alpha (CI lower bound
+0.91 against a null bound of 0.41), so the probes are fine; what fails is the
+quantile-shift test, whose statistic sits at the null (0.021 to 0.026 against a null
+bound of 0.029). The proxy moves by `2 * proxy_corr = 1` batch standard deviations
+whatever `alpha` is, and the probe only sees the part of it along the label
+direction, so the shift is barely visible. Most runs get `S4_modality_specific`
+(37 to 48 of 60) rather than spurious. More samples do not fix it (S2 rate 0.20, 0.43,
+0.27 at 1000, 2000, 4000 samples; noisy at 60 seeds). Why the rate falls with alpha
+(0.38, 0.33, 0.20 at alpha 1, 2, 4) I did not establish.
 
 **decat_lite against decat_aligned, `rho = 0.8`** (60 seeds;
 `results/reports/summary_2721b18fc77d.md`). Both detect direct confounding from
