@@ -168,6 +168,24 @@ direction, so the shift is barely visible. Most runs get `S4_modality_specific`
 0.27 at 1000, 2000, 4000 samples; noisy at 60 seeds). Why the rate falls with alpha
 (0.38, 0.33, 0.20 at alpha 1, 2, 4) I did not establish.
 
+**Intermediate `rho = 0.4`** (60 seeds, 1000 samples;
+`configs/eval_rho04.yaml`, `results/reports/summary_b5586b8e3d37.md`). Orthogonal
+confounder, detection rate at `alpha = 1` (permutation baseline):
+
+| rho | decat_lite | decat_aligned | Shapley | Ablation |
+|---|---|---|---|---|
+| 0 (100 seeds) | 0.55 | 0.32 | 0.12 | 0.09 |
+| 0.4 (60 seeds) | 1.00 | 1.00 | 0.78 | 0.70 |
+
+At `rho = 0.4` the orthogonal blind spot is already gone for both cohort-shift
+methods (1.00 from `alpha = 0.5` for decat_lite, 0.98 for decat_aligned), while
+Shapley and ablation recover gradually (orthogonal: Shapley 0.30, 0.78, 0.93 at
+`alpha` 0.5, 1, 2). So in this simulator the blind spot needs batch to be almost
+unrelated to the label; a moderate batch-label correlation is enough to hide it. The
+proxy confounder stays the hardest (decat_lite 0.82 at `alpha = 1`, Shapley 0.22,
+ablation 0.08). False alarms at `alpha = 0`: 0.02 to 0.08. This is one intermediate
+point, not a curve.
+
 **decat_lite against decat_aligned, `rho = 0.8`** (60 seeds;
 `results/reports/summary_2721b18fc77d.md`). Both detect direct confounding from
 `alpha = 0.1` to `0.2`. For orthogonal and proxy confounders decat_aligned is a
