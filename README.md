@@ -175,16 +175,24 @@ confounder, detection rate at `alpha = 1` (permutation baseline):
 | rho | decat_lite | decat_aligned | Shapley | Ablation |
 |---|---|---|---|---|
 | 0 (100 seeds) | 0.55 | 0.32 | 0.12 | 0.09 |
+| 0.1 (60 seeds) | 0.97 | 0.72 | 0.12 | 0.10 |
+| 0.2 (60 seeds) | 1.00 | 1.00 | 0.22 | 0.13 |
 | 0.4 (60 seeds) | 1.00 | 1.00 | 0.78 | 0.70 |
 
 At `rho = 0.4` the orthogonal blind spot is already gone for both cohort-shift
 methods (1.00 from `alpha = 0.5` for decat_lite, 0.98 for decat_aligned), while
 Shapley and ablation recover gradually (orthogonal: Shapley 0.30, 0.78, 0.93 at
-`alpha` 0.5, 1, 2). So in this simulator the blind spot needs batch to be almost
-unrelated to the label; a moderate batch-label correlation is enough to hide it. The
+`alpha` 0.5, 1, 2). So in this simulator the blind spot of the cohort-shift methods needs batch to
+be almost exactly unrelated to the label: decat_lite already reaches 0.97 at
+`rho = 0.1` and decat_aligned 1.00 at `rho = 0.2` (`results/reports/summary_13382407517f.md`
+and `summary_6e72a6250f47.md`, orthogonal and proxy only). The attribution methods
+recover much more slowly (Shapley 0.12, 0.22, 0.78 at `rho` 0.1, 0.2, 0.4). The
 proxy confounder stays the hardest (decat_lite 0.82 at `alpha = 1`, Shapley 0.22,
-ablation 0.08). False alarms at `alpha = 0`: 0.02 to 0.08. This is one intermediate
-point, not a curve.
+ablation 0.08). False alarms at `alpha = 0`: 0.02 to 0.08. The `rho = 0` row
+comes from a larger run (100 seeds, `alpha` grid up to 4), the others from 60 seeds.
+The jump between `rho = 0` and `0.1` is large, and I did not look into why it is so
+steep. The proxy confounder rises with `rho` too but stays well below 1 for
+Shapley and ablation.
 
 **decat_lite against decat_aligned, `rho = 0.8`** (60 seeds;
 `results/reports/summary_2721b18fc77d.md`). Both detect direct confounding from
