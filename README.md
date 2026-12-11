@@ -190,8 +190,14 @@ recover much more slowly (Shapley 0.12, 0.22, 0.78 at `rho` 0.1, 0.2, 0.4). The
 proxy confounder stays the hardest (decat_lite 0.82 at `alpha = 1`, Shapley 0.22,
 ablation 0.08). False alarms at `alpha = 0`: 0.02 to 0.08. The `rho = 0` row
 comes from a larger run (100 seeds, `alpha` grid up to 4), the others from 60 seeds.
-The jump between `rho = 0` and `0.1` is large, and I did not look into why it is so
-steep. The proxy confounder rises with `rho` too but stays well below 1 for
+The jump between `rho = 0` and `0.1` is steep but smooth underneath. Checked with
+`decat_aligned` on modality 2 alone (orthogonal, `alpha = 1`, 60 seeds, 1000 samples),
+for `rho` = 0, 0.02, 0.05, 0.1, 0.2: spurious rate 0.30, 0.40, 0.50, 0.85, 0.98; cosine
+between the A' probe and the batch direction 0.04, 0.05, 0.07, 0.11, 0.20; quantile-shift
+statistic 0.025, 0.028, 0.036, 0.056, 0.100 against a null bound of 0.029. A small
+batch-label correlation lets the probe pick up the batch direction in proportion to
+`rho`, and the statistic crosses its null bound at `rho` of about 0.02 to 0.05. The
+`rho = 0` point sits just below that bound, so it is not a separate regime. The proxy confounder rises with `rho` too but stays well below 1 for
 Shapley and ablation.
 
 **decat_lite against decat_aligned, `rho = 0.8`** (60 seeds;
