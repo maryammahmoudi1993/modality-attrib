@@ -197,7 +197,14 @@ between the A' probe and the batch direction 0.04, 0.05, 0.07, 0.11, 0.20; quant
 statistic 0.025, 0.028, 0.036, 0.056, 0.100 against a null bound of 0.029. A small
 batch-label correlation lets the probe pick up the batch direction in proportion to
 `rho`, and the statistic crosses its null bound at `rho` of about 0.02 to 0.05. The
-`rho = 0` point sits just below that bound, so it is not a separate regime. The proxy confounder rises with `rho` too but stays well below 1 for
+`rho = 0` point sits just below that bound, so it is not a separate regime.
+The same check for `decat_lite` (same setting, 60 seeds, 200 permutations): spurious
+rate 0.55, 0.53, 0.75, 0.98, 1.00 for `rho` = 0, 0.02, 0.05, 0.1, 0.2; mean class-conditional
+W1 0.129, 0.137, 0.163, 0.236, 0.430; median stability p-value 0.030, 0.025, 0.010,
+0.010, 0.010 (flag needs p < 0.05). Same picture, smooth in `rho` and already about
+half-way at `rho = 0`, which fits `decat_lite` being less blind than `decat_aligned`
+there. Mean AUC of the probes is flat (0.75), so the change is in the shift statistic,
+not in how well the probes predict the label. The proxy confounder rises with `rho` too but stays well below 1 for
 Shapley and ablation.
 
 **decat_lite against decat_aligned, `rho = 0.8`** (60 seeds;
