@@ -1,5 +1,11 @@
 # modality-attrib-bench
 
+> **Question:** When a second modality helps a multimodal model, can attribution methods tell a shared batch artifact from biology?
+>
+> **Result:** In the main simulator run (ρ = 0.8), my DECAT-style re-implementation (`decat_lite`) flags the artifact at lower strengths than Shapley or ablation; proxy confounding is the hardest for all three.
+>
+> **Limitation:** Simulator only, no real data; `decat_lite` is not the official DECAT and is not compared with the attribution methods on equal terms.
+
 A small benchmark asking: when a multimodal model benefits from a second modality,
 which attribution methods can tell that the benefit comes from a shared technical
 artifact (batch effect) rather than biology, and where do they fail?
